@@ -1,0 +1,57 @@
+{
+  "_comment": "Synthetic clean-traffic events for negative-testing Sigma rules. These represent benign IAM read operations that MUST NOT match any detection rule. Committed to the repo (no account-specific data).",
+  "Events": [
+    {
+      "EventId": "clean-001",
+      "EventName": "ListRoles",
+      "EventSource": "iam.amazonaws.com",
+      "Username": "lab-operator",
+      "CloudTrailEvent": "{\"eventVersion\":\"1.08\",\"userIdentity\":{\"type\":\"IAMUser\",\"principalId\":\"AIDA000000000000CLEAN1\",\"arn\":\"arn:aws:iam::000000000000:user/lab-operator\",\"accountId\":\"000000000000\"},\"eventTime\":\"2026-12-23T05:00:00Z\",\"eventSource\":\"iam.amazonaws.com\",\"eventName\":\"ListRoles\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"1.2.3.4\",\"userAgent\":\"aws-cli/2.0\",\"requestParameters\":{},\"responseElements\":null,\"readOnly\":true,\"eventType\":\"AwsApiCall\",\"managementEvent\":true,\"eventCategory\":\"Management\"}"
+    },
+    {
+      "EventId": "clean-002",
+      "EventName": "GetPolicy",
+      "EventSource": "iam.amazonaws.com",
+      "Username": "lab-operator",
+      "CloudTrailEvent": "{\"eventVersion\":\"1.08\",\"userIdentity\":{\"type\":\"IAMUser\",\"principalId\":\"AIDA000000000000CLEAN1\",\"arn\":\"arn:aws:iam::000000000000:user/lab-operator\",\"accountId\":\"000000000000\"},\"eventTime\":\"2026-12-23T05:01:00Z\",\"eventSource\":\"iam.amazonaws.com\",\"eventName\":\"GetPolicy\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"1.2.3.4\",\"userAgent\":\"aws-cli/2.0\",\"requestParameters\":{\"policyArn\":\"arn:aws:iam::000000000000:policy/lab-s1-dev-policy\"},\"responseElements\":null,\"readOnly\":true,\"eventType\":\"AwsApiCall\",\"managementEvent\":true,\"eventCategory\":\"Management\"}"
+    },
+    {
+      "EventId": "clean-003",
+      "EventName": "ListPolicies",
+      "EventSource": "iam.amazonaws.com",
+      "Username": "lab-operator",
+      "CloudTrailEvent": "{\"eventVersion\":\"1.08\",\"userIdentity\":{\"type\":\"IAMUser\",\"principalId\":\"AIDA000000000000CLEAN1\",\"arn\":\"arn:aws:iam::000000000000:user/lab-operator\",\"accountId\":\"000000000000\"},\"eventTime\":\"2026-12-23T05:02:00Z\",\"eventSource\":\"iam.amazonaws.com\",\"eventName\":\"ListPolicies\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"1.2.3.4\",\"userAgent\":\"aws-cli/2.0\",\"requestParameters\":{\"scope\":\"Local\"},\"responseElements\":null,\"readOnly\":true,\"eventType\":\"AwsApiCall\",\"managementEvent\":true,\"eventCategory\":\"Management\"}"
+    },
+    {
+      "EventId": "clean-004",
+      "EventName": "GetRolePolicy",
+      "EventSource": "iam.amazonaws.com",
+      "Username": "lab-operator",
+      "CloudTrailEvent": "{\"eventVersion\":\"1.08\",\"userIdentity\":{\"type\":\"IAMUser\",\"principalId\":\"AIDA000000000000CLEAN1\",\"arn\":\"arn:aws:iam::000000000000:user/lab-operator\",\"accountId\":\"000000000000\"},\"eventTime\":\"2026-12-23T05:03:00Z\",\"eventSource\":\"iam.amazonaws.com\",\"eventName\":\"GetRolePolicy\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"1.2.3.4\",\"userAgent\":\"aws-cli/2.0\",\"requestParameters\":{\"roleName\":\"lab-s1-start\",\"policyName\":\"lab-s1-start-inline\"},\"responseElements\":null,\"readOnly\":true,\"eventType\":\"AwsApiCall\",\"managementEvent\":true,\"eventCategory\":\"Management\"}"
+    },
+    {
+      "EventId": "clean-005",
+      "EventName": "CreatePolicyVersion",
+      "EventSource": "iam.amazonaws.com",
+      "Username": "lab-operator",
+      "CloudTrailEvent": "{\"eventVersion\":\"1.08\",\"userIdentity\":{\"type\":\"IAMUser\",\"principalId\":\"AIDA000000000000CLEAN1\",\"arn\":\"arn:aws:iam::000000000000:user/lab-operator\",\"accountId\":\"000000000000\"},\"eventTime\":\"2026-12-23T05:04:00Z\",\"eventSource\":\"iam.amazonaws.com\",\"eventName\":\"CreatePolicyVersion\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"1.2.3.4\",\"userAgent\":\"aws-cli/2.0\",\"requestParameters\":{\"policyArn\":\"arn:aws:iam::000000000000:policy/lab-s1-dev-policy\",\"policyDocument\":\"{...}\",\"setAsDefault\":\"false\"},\"responseElements\":{\"policyVersion\":{\"versionId\":\"v2\",\"isDefaultVersion\":false}},\"readOnly\":false,\"eventType\":\"AwsApiCall\",\"managementEvent\":true,\"eventCategory\":\"Management\"}",
+      "_note": "CreatePolicyVersion with setAsDefault=false — must NOT match the S1 rule"
+    },
+    {
+      "EventId": "clean-006",
+      "EventName": "AssumeRole",
+      "EventSource": "sts.amazonaws.com",
+      "Username": "lab-operator",
+      "CloudTrailEvent": "{\"eventVersion\":\"1.08\",\"userIdentity\":{\"type\":\"IAMUser\",\"principalId\":\"AIDA000000000000CLEAN1\",\"arn\":\"arn:aws:iam::000000000000:user/lab-operator\",\"accountId\":\"000000000000\"},\"eventTime\":\"2026-12-23T05:05:00Z\",\"eventSource\":\"sts.amazonaws.com\",\"eventName\":\"AssumeRole\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"1.2.3.4\",\"userAgent\":\"aws-cli/2.0\",\"requestParameters\":{\"roleArn\":\"arn:aws:iam::000000000000:role/lab-s1-start\",\"roleSessionName\":\"test\"},\"responseElements\":{\"credentials\":{\"accessKeyId\":\"ASIA...\",\"expiration\":\"2026-12-23T06:05:00Z\"},\"assumedRoleUser\":{\"arn\":\"arn:aws:sts::000000000000:assumed-role/lab-s1-start/test\"}},\"readOnly\":false,\"eventType\":\"AwsApiCall\",\"managementEvent\":true,\"eventCategory\":\"Management\"}",
+      "_note": "AssumeRole called by an IAMUser (not a role) — must NOT match S5 rule (which requires userIdentity.type: AssumedRole)"
+    },
+    {
+      "EventId": "clean-007",
+      "EventName": "CreateAccessKey",
+      "EventSource": "iam.amazonaws.com",
+      "Username": "lab-operator",
+      "CloudTrailEvent": "{\"eventVersion\":\"1.08\",\"userIdentity\":{\"type\":\"IAMUser\",\"principalId\":\"AIDA000000000000CLEAN1\",\"arn\":\"arn:aws:iam::000000000000:user/lab-operator\",\"accountId\":\"000000000000\"},\"eventTime\":\"2026-12-23T05:06:00Z\",\"eventSource\":\"iam.amazonaws.com\",\"eventName\":\"CreateAccessKey\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"1.2.3.4\",\"userAgent\":\"aws-cli/2.0\",\"requestParameters\":{\"userName\":\"lab-operator\"},\"responseElements\":{\"accessKey\":{\"accessKeyId\":\"AKIA...\",\"status\":\"Active\",\"userName\":\"lab-operator\"}},\"readOnly\":false,\"eventType\":\"AwsApiCall\",\"managementEvent\":true,\"eventCategory\":\"Management\"}",
+      "_note": "CreateAccessKey by an IAMUser (not an assumed role) — must NOT match S6 rule"
+    }
+  ]
+}

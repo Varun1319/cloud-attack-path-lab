@@ -1,0 +1,2 @@
+# Copy to terraform.tfvars (which is gitignored) and fill in your own value.
+operator_arn = "arn:aws:iam::123456789012:user/lab-operator"

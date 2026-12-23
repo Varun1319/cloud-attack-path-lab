@@ -1,0 +1,51 @@
+# Terraform: state can contain secrets and account details. Never commit it.
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl.bak
+crash.log
+crash.*.log
+*.tfvars
+!*.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+tfplan
+*.tfplan
+
+# Credentials and AWS config
+.aws/
+*.pem
+*.key
+.env
+.env.*
+credentials
+*.credentials
+
+# Raw CloudTrail logs and query output (account IDs, ARNs, IPs)
+logs/
+cloudtrail-export/
+athena-output/
+*.json.gz
+
+# Raw tool output holds the account ID. The committed tables in results/ do not.
+results/raw/
+
+# CloudTrail event fixtures pulled from a real account (contain account ID and ARNs).
+# fixtures/clean_traffic.json is committed (synthetic, no real account data).
+detections/fixtures/s*_events.json
+
+# Private working plan (contains resume-bullet drafts); kept locally, not published.
+cloud-attack-path-lab-plan.md
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/

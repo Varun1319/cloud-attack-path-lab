@@ -1,0 +1,62 @@
+name: policy
+
+# Two independent jobs, neither needs AWS credentials:
+#   guardrails  the Rego gate on the Terraform plans (policy/offline_plan.sh builds them with a fake
+#               account), including the hardened config and the re-introduced-weakness mutations.
+#   detections  the Sigma rules against synthetic CloudTrail events.
+#
+# NOT YET RUN on GitHub. The action versions were checked against each repo's latest release on
+# 2026-12-23 (checkout v7, setup-terraform v4, setup-opa v2), but the workflow itself has not had a
+# green run. Once it has, pin each `uses:` to a commit SHA.
+
+on:
+  pull_request:
+    paths:
+      - "terraform/**"
+      - "policy/**"
+      - "detections/**"
+      - ".github/workflows/policy.yml"
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - "policy/**"
+      - "detections/**"
+
+permissions:
+  contents: read
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          # The version the guardrails were developed and tested against.
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+
+      - uses: open-policy-agent/setup-opa@v2
+        with:
+          version: 1.x
+
+      # Rebuilds the fixtures from the Terraform on every run, so a change to terraform/baseline
+      # that stops being flagged fails here, and so does any violation in terraform/hardened or a
+      # re-introduced weakness that the gate lets through.
+      - name: Run guardrail checks
+        run: policy/run_tests.sh --regenerate
+
+  detections:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install pyyaml
+        run: python3 -m pip install pyyaml
+
+      - name: Run Sigma rule tests
+        run: python3 -m unittest discover -s detections/tests -v

@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars (gitignored) and fill in, or reuse the baseline value:
+#   grep '^operator_arn' ../baseline/terraform.tfvars > terraform.tfvars
+operator_arn = "arn:aws:iam::123456789012:user/lab-operator"

@@ -1,0 +1,33 @@
+title: AWS IAM Privilege Escalation via Trust Policy Modification (UpdateAssumeRolePolicy)
+id: b7e2d5f1-3a9c-4b8e-d6f2-5c0a7b3e9d1f
+status: experimental
+description: >
+  Detects modification of an IAM role's trust policy via UpdateAssumeRolePolicy.
+  An attacker with this permission on a privileged role (even one currently
+  inaccessible, e.g., trusted only by a service) can add their own principal
+  as a trusted entity and then assume the role directly.
+  Notable: in the same AWS account, the trust-policy edit alone is sufficient —
+  no separate sts:AssumeRole identity permission is needed on the caller's side.
+  This technique is frequently missed because the escalation path only exists
+  AFTER the edit, not before — graph tools that model the current state have
+  no edge to draw until after the fact.
+references:
+  - https://bishopfox.com/blog/privilege-escalation-in-aws
+  - https://github.com/nccgroup/PMapper
+author: Varun Kudli
+date: 2026-12-23
+tags:
+  - attack.privilege_escalation
+  - attack.t1098.001
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: iam.amazonaws.com
+    eventName: UpdateAssumeRolePolicy
+  condition: selection
+falsepositives:
+  - Intentional trust policy updates by privileged administrators or IaC pipelines.
+    Tune by allowlisting the IAM roles/users that legitimately manage trust policies.
+level: high

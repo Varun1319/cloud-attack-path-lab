@@ -1,0 +1,36 @@
+title: AWS Privilege Escalation via Multi-Hop Role Chain (AssumeRole from AssumedRole)
+id: d1b8e3c7-5f2a-4d9b-7e1c-8a4f2d0b6e3c
+status: experimental
+description: >
+  Detects a role-assumption event where the calling identity is itself an assumed-role
+  session (userIdentity.type: AssumedRole). This is the signature of a role chain:
+  one assumed role assuming another. A two-hop chain (start → mid → admin) can reach
+  a highly privileged role that is not directly accessible to the original user,
+  with no IAM write operation occurring — making this invisible to tools that only
+  model permission to modify policies.
+  Note: role chains are common in legitimate service-to-service calls. This rule is
+  most useful when scoped to production accounts where direct-to-admin role chains
+  are not expected, or combined with the target role ARN being a privileged resource.
+references:
+  - https://attack.mitre.org/techniques/T1548/
+  - https://github.com/nccgroup/PMapper
+author: Varun Kudli
+date: 2026-12-23
+tags:
+  - attack.privilege_escalation
+  - attack.t1548
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: sts.amazonaws.com
+    eventName: AssumeRole
+    userIdentity.type: AssumedRole
+  condition: selection
+falsepositives:
+  - |
+    Any service-to-service call where a role assumes another role (very common in AWS).
+    Tune by restricting to specific target role ARNs, adding a minimum-privilege scope
+    on the destination role, or allowlisting known automation role chains.
+level: medium

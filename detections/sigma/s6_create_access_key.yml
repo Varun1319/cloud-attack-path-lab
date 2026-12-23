@@ -1,0 +1,33 @@
+title: AWS Privilege Escalation via CreateAccessKey for Another IAM User
+id: e4c7f9a1-2b6d-4e8c-9a3f-7d1b5c0e8f2a
+status: experimental
+description: >
+  Detects creation of an IAM access key where the calling identity is an assumed-role
+  session rather than the target user themselves. An attacker with iam:CreateAccessKey
+  on a privileged IAM user (even one with no existing credentials) can mint new
+  long-lived credentials for that user, then act as that user outside the assumed-role
+  session — bypassing session-based controls. This is an IAM-only escalation requiring
+  no restricted services. The error signature is unique: the new key fails with
+  InvalidClientTokenId (not AccessDenied) until the credential propagates (~10s).
+references:
+  - https://bishopfox.com/blog/privilege-escalation-in-aws
+  - https://github.com/nccgroup/PMapper
+author: Varun Kudli
+date: 2026-12-23
+tags:
+  - attack.privilege_escalation
+  - attack.t1098.001
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: iam.amazonaws.com
+    eventName: CreateAccessKey
+    userIdentity.type: AssumedRole
+  condition: selection
+falsepositives:
+  - Automation that legitimately creates access keys for service users while running
+    as an assumed role. Consider narrowing the rule with known target usernames or
+    requiring that requestParameters.userName matches the calling userIdentity's username.
+level: high

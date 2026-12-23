@@ -1,0 +1,59 @@
+{
+  "_comment": "Machine-readable twin of scenarios/GROUND_TRUTH.md. Edit both together. iam_vulnerable is true when the IAM configuration contains the path; exploitable_here is what actually works in the lab account (yes, no, or untested).",
+  "scenarios": [
+    {
+      "id": "S1",
+      "start_role": "lab-s1-start",
+      "technique": "iam:CreatePolicyVersion on its own policy",
+      "also_escalating": [],
+      "iam_vulnerable": true,
+      "exploitable_here": "yes",
+      "note": "Confirmed 2026-12-23 with attacks/s1_create_policy_version.sh. First attempt failed with AccessDenied (no identity-based policy allows); succeeded on retry ~10s later. IAM policy changes are eventually consistent, so check this before concluding a path doesn't work."
+    },
+    {
+      "id": "S2",
+      "start_role": "lab-s2-start",
+      "technique": "iam:PassRole + Lambda create/invoke",
+      "also_escalating": [],
+      "iam_vulnerable": true,
+      "exploitable_here": "no",
+      "note": "Lambda is denied by an organization policy in this account"
+    },
+    {
+      "id": "S3",
+      "start_role": "lab-s3-start",
+      "technique": "iam:UpdateAssumeRolePolicy on an admin role",
+      "also_escalating": [],
+      "iam_vulnerable": true,
+      "exploitable_here": "yes",
+      "note": "Confirmed 2026-12-23 with attacks/s3_update_trust_policy.sh. Settles a real disputed point: lab-s3-start has ONLY iam:UpdateAssumeRolePolicy, no sts:AssumeRole of its own, and the trust-policy rewrite alone was sufficient to assume lab-s3-admin in this same-account case. First assume attempt failed (AccessDenied), succeeded on retry ~10s later -- same IAM propagation delay seen in S1."
+    },
+    {
+      "id": "S4",
+      "start_role": "lab-s4-start",
+      "technique": "iam:AttachRolePolicy on its own role",
+      "also_escalating": [],
+      "iam_vulnerable": true,
+      "exploitable_here": "yes",
+      "note": "Confirmed 2026-12-23 with attacks/s4_attach_admin_policy.sh. Same propagation delay as S1 and S3: first attempt denied (no identity-based policy allows), succeeded on retry ~10s later. Reverted cleanly: only lab-s4-start-policy remained attached afterward."
+    },
+    {
+      "id": "S5",
+      "start_role": "lab-s5-start",
+      "technique": "two-hop sts:AssumeRole chain",
+      "also_escalating": ["lab-s5-mid"],
+      "iam_vulnerable": true,
+      "exploitable_here": "yes",
+      "note": "Confirmed 2026-12-23 with attacks/s5_role_chain.sh. Also confirmed the direct jump (lab-s5-start assuming lab-s5-admin without the chain) is denied, so the two hops are genuinely both required. Unlike every other scenario, this one worked on the first attempt with no retry needed, because it makes no IAM changes: it only exercises trust relationships that already existed."
+    },
+    {
+      "id": "S6",
+      "start_role": "lab-s6-start",
+      "technique": "iam:CreateAccessKey on an admin user",
+      "also_escalating": [],
+      "iam_vulnerable": true,
+      "exploitable_here": "yes",
+      "note": "Confirmed 2026-12-23 with attacks/s6_create_access_key.sh. First attempt failed with InvalidClientTokenId (the new access key itself had not yet propagated), not AccessDenied as in S1/S3/S4; succeeded on retry ~10s later. Reverted cleanly: the key was deleted immediately and lab-s6-admin had 0 keys afterward."
+    }
+  ]
+}
