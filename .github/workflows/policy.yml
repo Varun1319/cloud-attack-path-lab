@@ -5,9 +5,9 @@ name: policy
 #               account), including the hardened config and the re-introduced-weakness mutations.
 #   detections  the Sigma rules against synthetic CloudTrail events.
 #
-# NOT YET RUN on GitHub. The action versions were checked against each repo's latest release on
-# 2026-12-23 (checkout v7, setup-terraform v4, setup-opa v2), but the workflow itself has not had a
-# green run. Once it has, pin each `uses:` to a commit SHA.
+# First run on GitHub: both jobs green, 2026-12-23. The action versions were checked against each
+# repo's latest release the same day (checkout v7, setup-terraform v4, setup-opa v2). The `uses:`
+# lines still follow major-version tags; pinning each to a commit SHA would be the next hardening step.
 
 on:
   pull_request:

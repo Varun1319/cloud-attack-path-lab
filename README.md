@@ -1,5 +1,7 @@
 # Cloud Attack-Path Lab
 
+[![policy](https://github.com/Varun1319/cloud-attack-path-lab/actions/workflows/policy.yml/badge.svg)](https://github.com/Varun1319/cloud-attack-path-lab/actions/workflows/policy.yml)
+
 Find, detect, and prevent IAM privilege-escalation paths in AWS, with measured results.
 
 > Status: 5 of 6 scenarios (S1, S3, S4, S5, S6) are confirmed exploitable by hand against a real
@@ -7,8 +9,8 @@ Find, detect, and prevent IAM privilege-escalation paths in AWS, with measured r
 > policy. PMapper has been scored. Sigma detection rules detect all 5 exploitable attacks in real
 > CloudTrail events from the lab account. A hardened stack was applied to the same account and
 > re-attacked: every escalation step is now denied (14 of 14 checks). The Rego gate passes the hardened
-> config and blocks all 7 re-introduced weaknesses. NOT yet done: a green GitHub Actions run, PMapper
-> re-run on the hardened stack, and Cartography. See [results/before_after.md](results/before_after.md).
+> config and blocks all 7 re-introduced weaknesses. The CI workflow (both jobs) passed on its first
+> GitHub run. NOT yet done: PMapper re-run on the hardened stack, and Cartography. See [results/before_after.md](results/before_after.md).
 
 ## What this project does
 
@@ -50,11 +52,10 @@ you finish a session. Start with [docs/SETUP.md](docs/SETUP.md).
 - [x] Phase 4: Sigma rules for all 5 exploitable scenarios, with a small Python matcher. 10/10
       checks pass on synthetic fixtures and 10/10 on real CloudTrail events from the lab account.
       Not done: a benign-activity generator, and allowlist tuning of the rules.
-- [x] Phase 5 (one item open): `terraform/hardened/` applied to the lab account and re-attacked
-      with `attacks/verify_hardened.sh`, 14 of 14 checks passed. The Rego gate passes it with 0
-      violations and blocks all 7 re-introduced weaknesses (24 unit tests, run locally). Open: a green
-      GitHub Actions run. The workflow is written and its action versions are checked, but it has
-      never run.
+- [x] Phase 5: `terraform/hardened/` applied to the lab account and re-attacked with
+      `attacks/verify_hardened.sh`, 14 of 14 checks passed. The Rego gate passes it with 0 violations
+      and blocks all 7 re-introduced weaknesses (24 unit tests). The GitHub Actions workflow runs the
+      gate and the Sigma tests on every push; its first run, on 2026-12-23, was green.
 - [x] Phase 6: before/after table in [results/before_after.md](results/before_after.md)
 - [ ] Optional: Cartography as a second path-finding tool, PMapper re-run on the hardened stack,
       allowlist tuning for the Sigma rules, a benign-activity generator
@@ -115,8 +116,8 @@ runtime detection (catch them if they are).
 
 ### Prevention: the Rego gate on the Terraform plan
 
-Run locally on 2026-12-23 (`policy/run_tests.sh --regenerate`, no AWS credentials needed). Not yet run
-in GitHub Actions.
+Run on 2026-12-23 with `policy/run_tests.sh --regenerate` (no AWS credentials needed), locally and then
+in GitHub Actions, where the `guardrails` and `detections` jobs both passed on the first run.
 
 | Check | Result |
 |---|---|

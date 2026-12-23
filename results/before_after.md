@@ -51,7 +51,7 @@ One AWS lab account, one run of each step, 2026-12-23. Baseline is `terraform/ba
   Rego gate prevents the change from being deployed.
 - **The Rego gate checks actions, not reachability.** It catches S5 only because the end of the chain
   is an administrator; a chain ending in a non-admin role would pass.
-- **The GitHub Actions workflow has never run.** Its action versions are checked, and everything it
-  runs passes locally.
+- **CI has one green run, not a track record.** The workflow (Rego gate plus Sigma tests) passed on its
+  first GitHub run on 2026-12-23. Its actions follow major-version tags rather than commit SHAs.
 - **S2 is verified only at the policy level.** Lambda is denied in this account, so the attack and the
   fix could not be run for real.
