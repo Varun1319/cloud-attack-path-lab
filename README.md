@@ -14,6 +14,10 @@ Find, detect, and prevent IAM privilege-escalation paths in AWS, with measured r
 > PMapper on the hardened stack found no escalating principal, a benign-activity test on real CloudTrail
 > events matched its prediction, and Cartography's built-in IAM rules found 4 of 6 scenarios (docs/EXTRA_RUNS.md). See [results/before_after.md](results/before_after.md).
 
+## License
+
+MIT, see [LICENSE](LICENSE). The code is for use on accounts you own; see Safety below.
+
 ## What this project does
 
 1. **Builds** a deliberately vulnerable AWS account with documented IAM escalation paths
