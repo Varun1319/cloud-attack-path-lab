@@ -2,152 +2,102 @@
 
 [![policy](https://github.com/Varun1319/cloud-attack-path-lab/actions/workflows/policy.yml/badge.svg)](https://github.com/Varun1319/cloud-attack-path-lab/actions/workflows/policy.yml)
 
-Find, detect, and prevent IAM privilege-escalation paths in AWS, with measured results.
+An AWS security project that finds, detects and prevents IAM privilege-escalation paths, and measures
+how well each step works against a real account.
 
-> Status: 5 of 6 scenarios (S1, S3, S4, S5, S6) are confirmed exploitable by hand against a real
-> lab account; S2 is confirmed NOT exploitable there, because Lambda is denied by an organization
-> policy. PMapper and Cartography have been scored. Sigma detection rules detect all 5 exploitable attacks in real
-> CloudTrail events from the lab account. A hardened stack was applied to the same account and
-> re-attacked: every escalation step is now denied (14 of 14 checks). The Rego gate passes the hardened
-> config and blocks all 7 re-introduced weaknesses. The CI workflow (both jobs) passed on its first
-> GitHub run. Sigma allowlist tuning is done and measured on real events. Written but NOT yet run against
-> PMapper on the hardened stack found no escalating principal, a benign-activity test on real CloudTrail
-> events matched its prediction, and Cartography's built-in IAM rules found 4 of 6 scenarios (docs/EXTRA_RUNS.md). See [results/before_after.md](results/before_after.md).
+## What I built
 
-## License
+I built a deliberately vulnerable AWS account with six known IAM privilege-escalation paths, then worked
+through the full security loop on it:
 
-MIT, see [LICENSE](LICENSE). The code is for use on accounts you own; see Safety below.
+1. **Attack it.** Exploited five of the six paths against a real account with repeatable scripts. The sixth
+   (Lambda) is blocked in my account by an organization policy.
+2. **Find the paths with existing tools.** Scored PMapper and Cartography against ground truth I wrote
+   before running either one.
+3. **Detect the attacks.** Wrote Sigma rules and a matcher that catch all five attacks in real CloudTrail events.
+4. **Prevent them.** Wrote OPA/Rego policies that check the Terraform plan in GitHub Actions and block the
+   risky patterns before they are deployed.
+5. **Fix and re-attack.** Built a hardened version of the account and attacked it again.
 
-## What this project does
-
-1. **Builds** a deliberately vulnerable AWS account with documented IAM escalation paths
-   (`terraform/baseline/`, `scenarios/GROUND_TRUTH.md`).
-2. **Finds** the paths with existing tools (PMapper, Cartography) and scores each against ground truth.
-3. **Attacks** the account with repeatable scripts and detects the attacks from CloudTrail with Sigma rules.
-4. **Prevents** the same weak patterns at pull-request time with Rego policies on the Terraform plan.
-5. **Re-runs** everything on the hardened configuration and reports before/after.
-
-## Safety
-
-This repo creates intentionally insecure cloud resources. Use a dedicated AWS account that holds
-nothing real, only attack your own account, set a billing alert first, and destroy the lab when
-you finish a session. Start with [docs/SETUP.md](docs/SETUP.md).
-
-## Layout
-
-| Path | Purpose |
-|---|---|
-| `terraform/baseline/` | The vulnerable account and the CloudTrail trail |
-| `terraform/hardened/` | The same account after fixes; see [docs/HARDENED.md](docs/HARDENED.md) |
-| `scenarios/GROUND_TRUTH.md` | Every escalation path, written before any tool is tested |
-| `docs/` | Setup guide and the Athena table definition |
-| `attacks/` | Attack scripts, the hardened re-attack, and a benign-activity generator |
-| `detections/` | Sigma rules, Python matcher, event-pulling script, test results |
-| `policy/` | Rego guardrails, plan fixtures, and the re-introduced-weakness mutations |
-| `analysis/`, `results/` | Scoring scripts and the tables they generate |
+```mermaid
+flowchart LR
+    A[Vulnerable AWS account<br/>Terraform, 6 scenarios] --> B[Attack<br/>5 exploited]
+    A --> C[Find<br/>PMapper, Cartography]
+    B --> D[Detect<br/>Sigma on CloudTrail]
+    A --> E[Prevent<br/>Rego gate in CI]
+    D --> F[Hardened account]
+    E --> F
+    F --> G[Re-attack<br/>14 of 14 denied]
+```
 
 ## Results
 
-### Exploitability, confirmed by hand, 2026-12-23
+| ID | Escalation path | Exploited | PMapper | Cartography | Sigma | Rego gate | Hardened re-attack |
+|---|---|---|---|---|---|---|---|
+| S1 | A policy edits itself (`CreatePolicyVersion`) | Yes | Missed | Found | Detected | Flagged | Denied |
+| S2 | `PassRole` + Lambda | No (org policy) | Missed | Missed | n/a | Flagged | Denied (policy simulator) |
+| S3 | Rewrite another role's trust policy | Yes | Found | Found | Detected | Flagged | Denied |
+| S4 | A role attaches a policy to itself | Yes | Missed | Found | Detected | Flagged | Denied |
+| S5 | Two-hop role chain | Yes | Found | Missed | Detected | Indirectly | Denied |
+| S6 | `CreateAccessKey` on an admin user | Yes | Found | Found | Detected | Flagged | Denied |
+| | **Total** | **5 of 6** | **3 of 6** | **4 of 6** | **5 of 5** | **10 violations** | **14 of 14 checks** |
 
-| ID | Technique | Exploitable here | Notable finding |
-|---|---|---|---|
-| S1 | Policy edits itself (`CreatePolicyVersion`) | Yes | First proof attempt denied, succeeded ~10s later (IAM eventual consistency) |
-| S2 | `PassRole` + Lambda | **No** | Lambda is denied by an organization policy in this account |
-| S3 | Rewrite another role's trust policy | Yes | Settled a disputed point: the trust-policy rewrite alone was sufficient, no separate `sts:AssumeRole` grant needed, in this same-account case |
-| S4 | Role attaches a policy to itself | Yes | Same propagation delay as S1 |
-| S5 | Two-hop role chain | Yes | Confirmed the direct jump is denied (the chain is genuinely required); the only scenario needing **no** retry, since it changes nothing in IAM |
-| S6 | `CreateAccessKey` on an admin user | Yes | First attempt failed with `InvalidClientTokenId` (the key itself, not a permission, hadn't propagated) |
+The Rego gate raises 10 violations on the vulnerable config and 0 on the hardened one, and blocks all 7
+weaknesses I re-introduced into the hardened config to test it.
 
-Full detail and exact commands: [scenarios/GROUND_TRUTH.md](scenarios/GROUND_TRUTH.md). Every
-attack was reverted immediately after proving the result; see `attacks/`.
+## What I learned
 
-### Path-finding tools vs. ground truth
+- **My own gate had a hole, and testing it found it.** The first version of the Rego gate passed 4 of the 6
+  re-introduced weaknesses. A policy written inline that mentions a resource created in the same plan is
+  unknown until apply, so the gate saw no actions and said nothing. It now fails closed on any policy it
+  cannot read, and the test stays in CI. A clean result means little until you have shown the check can fail.
+- **The two scanners miss different things.** Cartography finds the "change my own permissions" paths (S1, S4)
+  that PMapper misses, and PMapper finds the role chain (S5) that Cartography misses. Neither sees the Lambda path.
+- **Alert tuning has a cost.** An allowlist of admin principals cut unrelated alerts on three rules from 5, 4
+  and 1 to 0 with every attack still detected, but an allowlisted principal is invisible, so a stolen admin
+  credential would raise no alert. A test pins that behavior.
+- **Every result has a control.** A denial counts only after a control shows the session works, and a "found
+  nothing" result counts only after proving the hardened roles were in the data. This caught several of my own
+  bugs.
 
-One run on 2026-12-23. Full table and caveats: [results/pmapper_score.md](results/pmapper_score.md).
+## Limits
 
-| Tool | Scenarios found | Notes |
-|---|---|---|
-| PMapper 1.1.5 (patched to run) | 3 of 6 (3 of 5 excluding S2, which cannot run in this account) | Found S3, S5, S6. Missed S1 and S4 (a policy or role changing its own permissions) and S2 (Lambda). No unexpected findings. |
-| Cartography 0.146.0, built-in IAM rules | 4 of 6 (4 of 5 excluding S2) | Found S1, S3, S4, S6. Missed S2 (Lambda) and S5 (`sts:AssumeRole` is not examined). Also flagged 8 other principals, which were not scored. |
+This is one lab account, one run, and one version of each tool, so it is a first data point and not a benchmark.
+I wrote both the attacks and the fixes, so the re-attack shows the fixes work, not that no other path exists.
+The Sigma rules are tuned to this account, and detection reports an attack after it happens; only the Rego gate
+prevents a deployment. The full list is in [results/before_after.md](results/before_after.md).
 
-PMapper was also run against the hardened stack: no `lab-hard-*` principal can escalate, and a control
-confirmed the graph held all 35 of the account's principals. That is weak evidence on its own, since PMapper
-missed S1 and S4 on the baseline and cannot search the services the organization denies. Cartography's
-rules also flagged no hardened principal, after a control showed the hardened roles and their policies were in
-the graph. The two tools are complementary: Cartography found S1 and S4 and missed S5, PMapper the reverse.
-I wrote Cartography's predictions by reading its rules before the run, so they check my reading of the
-rules, not an unknown tool. One run, one tool version, one account, so treat this as a first data point and
-not as a benchmark.
+## Built with
 
-### Sigma detection rules
+AWS IAM and CloudTrail, Terraform, Sigma, OPA/Rego, GitHub Actions, PMapper, Cartography (Neo4j), Python, Bash.
 
-One rule per exploitable scenario. Rules are in `detections/sigma/`; the matcher is
-`detections/sigma_match.py`; the validation script is `detections/validate.sh`.
+## Repository
 
-| Scenario | Rule trigger | Level | Synthetic test |
-|---|---|---|---|
-| S1 — policy self-modify | `CreatePolicyVersion` with `setAsDefault: true` | High | ✅ fires / ✅ no FP |
-| S3 — trust policy rewrite | `UpdateAssumeRolePolicy` | High | ✅ fires / ✅ no FP |
-| S4 — self-attach admin | `AttachRolePolicy` where policyArn contains `AdministratorAccess` | Critical | ✅ fires / ✅ no FP |
-| S5 — role chain | `AssumeRole` where `userIdentity.type: AssumedRole` | Medium | ✅ fires / ✅ no FP |
-| S6 — access key mint | `CreateAccessKey` where `userIdentity.type: AssumedRole` | High | ✅ fires / ✅ no FP |
-
-Tested two ways. Synthetic fixtures are committed and reproducible without AWS credentials. Real
-CloudTrail events from the lab account (pulled with `detections/pull_events.sh`, kept out of git
-because they hold the account ID) were also checked on 2026-12-23: all 5 rules detected their
-attack from the attack role's own events, 10/10 checks. The detail is in
-[detections/RESULTS.md](detections/RESULTS.md). The main finding there: apart from S1, every rule also
-fires on legitimate admin activity (account setup, Terraform, a revert script), so none of them is
-production-ready without an allowlist of expected admin principals.
-
-**Key observation:** S1 and S4 were missed by PMapper (the graph tool found only 3 of 5
-testable scenarios). Both are caught by their Sigma rules, since the rules fire on the write
-*event* rather than reasoning about the resulting permission graph. This illustrates the
-complementary roles of static-analysis tooling (find paths before they are exploited) and
-runtime detection (catch them if they are).
-
-### Prevention: the Rego gate on the Terraform plan
-
-Run on 2026-12-23 with `policy/run_tests.sh --regenerate` (no AWS credentials needed), locally and then
-in GitHub Actions, where the `guardrails` and `detections` jobs both passed on the first run.
-
-| Check | Result |
+| Path | Contents |
 |---|---|
-| Unit tests | 24 pass |
-| Vulnerable baseline plan | Flagged, 10 violations |
-| Known-safe example plan | 0 violations |
-| `terraform/hardened` plan | 0 violations |
-| Each of the 6 weaknesses put back into the hardened config, plus one unreadable inline policy | All 7 blocked |
+| `terraform/baseline/` | The vulnerable account |
+| `terraform/hardened/` | The same account after the fixes ([notes](docs/HARDENED.md)) |
+| `scenarios/` | The six escalation paths, written before any tool was tested |
+| `attacks/` | Attack scripts, the hardened re-attack, and a benign-activity generator |
+| `detections/` | Sigma rules, matcher, allowlist, and detection results |
+| `policy/` | Rego guardrails, plan fixtures, and the re-introduced-weakness tests |
+| `analysis/` | Scoring scripts for PMapper and Cartography |
+| `results/` | The generated tables, including [before and after](results/before_after.md) |
+| `docs/` | [Setup](docs/SETUP.md), [detailed results](docs/RESULTS.md), [extra runs](docs/EXTRA_RUNS.md) |
 
-**The mutation test caught a real hole in my own gate.** The first version blocked only 2 of the 6
-re-introduced weaknesses. A policy written as inline `jsonencode(...)` that mentions the ARN of a role
-created in the same plan is unknown until apply, so its actions are not in the plan, and the gate
-passed it silently. The hardened config's clean result would have meant little. The gate now fails
-closed on any policy it cannot read, and the test that found the hole is kept in CI. Limit that
-remains: the gate checks actions, not role-chain reachability, so it catches S5 only because the end
-of the chain is an administrator.
+## Run it yourself
 
-### Hardened stack, re-attacked
+This creates intentionally insecure resources. Use a dedicated AWS account that holds nothing real, only attack
+an account you own, set a billing alert first, and destroy the lab when you finish. Start with
+[docs/SETUP.md](docs/SETUP.md). The policy and detection tests run without AWS credentials (they need
+`opa`, `terraform` and `pyyaml` installed):
 
-The hardened stack ([docs/HARDENED.md](docs/HARDENED.md)) was applied to the lab account next to the
-baseline and attacked with `attacks/verify_hardened.sh` on 2026-12-23: **14 of 14 checks passed**.
-Each of S1, S3, S4, S5 and S6 had its escalation step denied with `AccessDenied`, only after a control
-proved the role's session worked. S5's second hop was shown still working, so the chain was cut at
-exactly the first hop. S2 was checked with the policy simulator, since Lambda cannot run in this account.
-The first run of this script reported 3 failures that were my own bug (one-letter session names,
-rejected by AWS before any permission check). The script refused to count them as "blocked", which is
-the behavior it was written for.
+```bash
+policy/run_tests.sh --regenerate
+python3 -m unittest discover -s detections/tests -v
+python3 -m unittest discover -s analysis -v
+```
 
-### Before and after
+## License
 
-The full table, with how each column was measured and what it does not show, is in
-[results/before_after.md](results/before_after.md).
-
-| | Baseline | Hardened |
-|---|---|---|
-| Escalation paths that work (by hand / re-attack) | 5 of 6 | 0 of 5 executable, S2 denied at the policy level |
-| Found by PMapper | 3 of 6 | 0 escalating hardened principals (graph control passed, 35 of 35) |
-| Found by Cartography | 4 of 6 | 0 hardened principals flagged (control passed) |
-| Detected by Sigma | 5 of 5 | not applicable (nothing to detect) |
-| Rego gate violations | 10 | 0, and all 7 re-introduced weaknesses blocked |
+MIT, see [LICENSE](LICENSE).
