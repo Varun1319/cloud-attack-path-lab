@@ -46,32 +46,6 @@ you finish a session. Start with [docs/SETUP.md](docs/SETUP.md).
 | `policy/` | Rego guardrails, plan fixtures, and the re-introduced-weakness mutations |
 | `analysis/`, `results/` | Scoring scripts and the tables they generate (later phase) |
 
-## Roadmap
-
-- [x] Phase 0: repo, CloudTrail trail, setup guide
-- [x] Phase 1: S1 to S6 written (all IAM-only except S2, which uses Lambda and is blocked here)
-- [x] Phase 2: PMapper (3 of 6) and Cartography (4 of 6) scored against ground truth.
-- [x] Phase 3: attack scripts for S1, S3, S4, S5, S6 written and confirmed exploitable against a
-      real account; S2 confirmed blocked by an organization policy. A benign-activity generator
-      was added later.
-- [x] Phase 4: Sigma rules for all 5 exploitable scenarios, with a small Python matcher. 10/10
-      checks pass on synthetic fixtures and 10/10 on real CloudTrail events from the lab account.
-      Allowlist tuning and a benign-activity test were done afterwards (below).
-- [x] Phase 5: `terraform/hardened/` applied to the lab account and re-attacked with
-      `attacks/verify_hardened.sh`, 14 of 14 checks passed. The Rego gate passes it with 0 violations
-      and blocks all 7 re-introduced weaknesses (24 unit tests). The GitHub Actions workflow runs the
-      gate and the Sigma tests on every push; its first run, on 2026-12-23, was green.
-- [x] Phase 6: before/after table in [results/before_after.md](results/before_after.md)
-- [x] Sigma allowlist tuning: unrelated matches on real events went from 5, 4 and 1 (S3, S4, S6) to 0, with
-      every attack still detected. The cost is a blind spot on allowlisted principals; see
-      [detections/RESULTS.md](detections/RESULTS.md).
-- [x] PMapper on the hardened stack: run on the real account, no hardened principal escalates (control passed).
-- [x] Benign-activity test on real CloudTrail events: matched the pre-registered prediction on all five
-      rules (S5 remains a known false positive on any role-to-role chain). See
-      [detections/RESULTS.md](detections/RESULTS.md).
-- [x] Cartography's built-in IAM rules run on the real account: found 4 of 6 scenarios, and every
-      prediction written in advance matched. See [results/cartography_score.md](results/cartography_score.md)
-      and [docs/EXTRA_RUNS.md](docs/EXTRA_RUNS.md).
 
 ## Results
 
