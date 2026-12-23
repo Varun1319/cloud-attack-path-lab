@@ -1,10 +1,11 @@
 {
-  "_comment": "Machine-readable twin of scenarios/GROUND_TRUTH.md. Edit both together. iam_vulnerable is true when the IAM configuration contains the path; exploitable_here is what actually works in the lab account (yes, no, or untested).",
+  "_comment": "Machine-readable twin of scenarios/GROUND_TRUTH.md. Edit both together. iam_vulnerable is true when the IAM configuration contains the path; exploitable_here is what actually works in the lab account (yes, no, or untested). key_action is the single permission that makes the path work; tools are credited for it only when they flag the start role for that action.",
   "scenarios": [
     {
       "id": "S1",
       "start_role": "lab-s1-start",
       "technique": "iam:CreatePolicyVersion on its own policy",
+      "key_action": "iam:CreatePolicyVersion",
       "also_escalating": [],
       "iam_vulnerable": true,
       "exploitable_here": "yes",
@@ -14,6 +15,7 @@
       "id": "S2",
       "start_role": "lab-s2-start",
       "technique": "iam:PassRole + Lambda create/invoke",
+      "key_action": "iam:PassRole",
       "also_escalating": [],
       "iam_vulnerable": true,
       "exploitable_here": "no",
@@ -23,6 +25,7 @@
       "id": "S3",
       "start_role": "lab-s3-start",
       "technique": "iam:UpdateAssumeRolePolicy on an admin role",
+      "key_action": "iam:UpdateAssumeRolePolicy",
       "also_escalating": [],
       "iam_vulnerable": true,
       "exploitable_here": "yes",
@@ -32,6 +35,7 @@
       "id": "S4",
       "start_role": "lab-s4-start",
       "technique": "iam:AttachRolePolicy on its own role",
+      "key_action": "iam:AttachRolePolicy",
       "also_escalating": [],
       "iam_vulnerable": true,
       "exploitable_here": "yes",
@@ -41,7 +45,10 @@
       "id": "S5",
       "start_role": "lab-s5-start",
       "technique": "two-hop sts:AssumeRole chain",
-      "also_escalating": ["lab-s5-mid"],
+      "key_action": "sts:AssumeRole",
+      "also_escalating": [
+        "lab-s5-mid"
+      ],
       "iam_vulnerable": true,
       "exploitable_here": "yes",
       "note": "Confirmed 2026-12-23 with attacks/s5_role_chain.sh. Also confirmed the direct jump (lab-s5-start assuming lab-s5-admin without the chain) is denied, so the two hops are genuinely both required. Unlike every other scenario, this one worked on the first attempt with no retry needed, because it makes no IAM changes: it only exercises trust relationships that already existed."
@@ -50,6 +57,7 @@
       "id": "S6",
       "start_role": "lab-s6-start",
       "technique": "iam:CreateAccessKey on an admin user",
+      "key_action": "iam:CreateAccessKey",
       "also_escalating": [],
       "iam_vulnerable": true,
       "exploitable_here": "yes",

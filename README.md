@@ -6,11 +6,13 @@ Find, detect, and prevent IAM privilege-escalation paths in AWS, with measured r
 
 > Status: 5 of 6 scenarios (S1, S3, S4, S5, S6) are confirmed exploitable by hand against a real
 > lab account; S2 is confirmed NOT exploitable there, because Lambda is denied by an organization
-> policy. PMapper has been scored. Sigma detection rules detect all 5 exploitable attacks in real
+> policy. PMapper and Cartography have been scored. Sigma detection rules detect all 5 exploitable attacks in real
 > CloudTrail events from the lab account. A hardened stack was applied to the same account and
 > re-attacked: every escalation step is now denied (14 of 14 checks). The Rego gate passes the hardened
 > config and blocks all 7 re-introduced weaknesses. The CI workflow (both jobs) passed on its first
-> GitHub run. NOT yet done: PMapper re-run on the hardened stack, and Cartography. See [results/before_after.md](results/before_after.md).
+> GitHub run. Sigma allowlist tuning is done and measured on real events. Written but NOT yet run against
+> PMapper on the hardened stack found no escalating principal, a benign-activity test on real CloudTrail
+> events matched its prediction, and Cartography's built-in IAM rules found 4 of 6 scenarios (docs/EXTRA_RUNS.md). See [results/before_after.md](results/before_after.md).
 
 ## What this project does
 
@@ -35,7 +37,7 @@ you finish a session. Start with [docs/SETUP.md](docs/SETUP.md).
 | `terraform/hardened/` | The same account after fixes; see [docs/HARDENED.md](docs/HARDENED.md) |
 | `scenarios/GROUND_TRUTH.md` | Every escalation path, written before any tool is tested |
 | `docs/` | Setup guide and the Athena table definition |
-| `attacks/` | Attack scripts and a benign-activity generator (later phase) |
+| `attacks/` | Attack scripts, the hardened re-attack, and a benign-activity generator |
 | `detections/` | Sigma rules, Python matcher, event-pulling script, test results |
 | `policy/` | Rego guardrails, plan fixtures, and the re-introduced-weakness mutations |
 | `analysis/`, `results/` | Scoring scripts and the tables they generate (later phase) |
@@ -44,21 +46,28 @@ you finish a session. Start with [docs/SETUP.md](docs/SETUP.md).
 
 - [x] Phase 0: repo, CloudTrail trail, setup guide
 - [x] Phase 1: S1 to S6 written (all IAM-only except S2, which uses Lambda and is blocked here)
-- [x] Phase 2 (partial): PMapper scored against ground truth (3/5 testable found).
-      Cartography not yet scored.
+- [x] Phase 2: PMapper (3 of 6) and Cartography (4 of 6) scored against ground truth.
 - [x] Phase 3: attack scripts for S1, S3, S4, S5, S6 written and confirmed exploitable against a
       real account; S2 confirmed blocked by an organization policy. A benign-activity generator
-      is not written yet.
+      was added later.
 - [x] Phase 4: Sigma rules for all 5 exploitable scenarios, with a small Python matcher. 10/10
       checks pass on synthetic fixtures and 10/10 on real CloudTrail events from the lab account.
-      Not done: a benign-activity generator, and allowlist tuning of the rules.
+      Allowlist tuning and a benign-activity test were done afterwards (below).
 - [x] Phase 5: `terraform/hardened/` applied to the lab account and re-attacked with
       `attacks/verify_hardened.sh`, 14 of 14 checks passed. The Rego gate passes it with 0 violations
       and blocks all 7 re-introduced weaknesses (24 unit tests). The GitHub Actions workflow runs the
       gate and the Sigma tests on every push; its first run, on 2026-12-23, was green.
 - [x] Phase 6: before/after table in [results/before_after.md](results/before_after.md)
-- [ ] Optional: Cartography as a second path-finding tool, PMapper re-run on the hardened stack,
-      allowlist tuning for the Sigma rules, a benign-activity generator
+- [x] Sigma allowlist tuning: unrelated matches on real events went from 5, 4 and 1 (S3, S4, S6) to 0, with
+      every attack still detected. The cost is a blind spot on allowlisted principals; see
+      [detections/RESULTS.md](detections/RESULTS.md).
+- [x] PMapper on the hardened stack: run on the real account, no hardened principal escalates (control passed).
+- [x] Benign-activity test on real CloudTrail events: matched the pre-registered prediction on all five
+      rules (S5 remains a known false positive on any role-to-role chain). See
+      [detections/RESULTS.md](detections/RESULTS.md).
+- [x] Cartography's built-in IAM rules run on the real account: found 4 of 6 scenarios, and every
+      prediction written in advance matched. See [results/cartography_score.md](results/cartography_score.md)
+      and [docs/EXTRA_RUNS.md](docs/EXTRA_RUNS.md).
 
 ## Results
 
@@ -83,9 +92,16 @@ One run on 2026-12-23. Full table and caveats: [results/pmapper_score.md](result
 | Tool | Scenarios found | Notes |
 |---|---|---|
 | PMapper 1.1.5 (patched to run) | 3 of 6 (3 of 5 excluding S2, which cannot run in this account) | Found S3, S5, S6. Missed S1 and S4 (a policy or role changing its own permissions) and S2 (Lambda). No unexpected findings. |
+| Cartography 0.146.0, built-in IAM rules | 4 of 6 (4 of 5 excluding S2) | Found S1, S3, S4, S6. Missed S2 (Lambda) and S5 (`sts:AssumeRole` is not examined). Also flagged 8 other principals, which were not scored. |
 
-Not yet measured: Cartography, and PMapper against the hardened stack. One run, one tool
-version, one account, so treat this as a first data point and not as a benchmark.
+PMapper was also run against the hardened stack: no `lab-hard-*` principal can escalate, and a control
+confirmed the graph held all 35 of the account's principals. That is weak evidence on its own, since PMapper
+missed S1 and S4 on the baseline and cannot search the services the organization denies. Cartography's
+rules also flagged no hardened principal, after a control showed the hardened roles and their policies were in
+the graph. The two tools are complementary: Cartography found S1 and S4 and missed S5, PMapper the reverse.
+I wrote Cartography's predictions by reading its rules before the run, so they check my reading of the
+rules, not an unknown tool. One run, one tool version, one account, so treat this as a first data point and
+not as a benchmark.
 
 ### Sigma detection rules
 
@@ -154,6 +170,7 @@ The full table, with how each column was measured and what it does not show, is 
 | | Baseline | Hardened |
 |---|---|---|
 | Escalation paths that work (by hand / re-attack) | 5 of 6 | 0 of 5 executable, S2 denied at the policy level |
-| Found by PMapper | 3 of 6 | not re-run |
+| Found by PMapper | 3 of 6 | 0 escalating hardened principals (graph control passed, 35 of 35) |
+| Found by Cartography | 4 of 6 | 0 hardened principals flagged (control passed) |
 | Detected by Sigma | 5 of 5 | not applicable (nothing to detect) |
 | Rego gate violations | 10 | 0, and all 7 re-introduced weaknesses blocked |

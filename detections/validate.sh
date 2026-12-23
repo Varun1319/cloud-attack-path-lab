@@ -16,6 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SIGMA_DIR="$SCRIPT_DIR/sigma"
 FIXTURES_DIR="$SCRIPT_DIR/fixtures"
 MATCHER="$SCRIPT_DIR/sigma_match.py"
+ALLOWLIST="$SCRIPT_DIR/allowlist.yml"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -41,7 +42,9 @@ check() {
     local expect_match="$4"   # "yes" or "no"
     local caller="${5:-}"     # optional: attack role the matched event must come from
     local extra=()
-    [[ -n "$caller" ]] && extra=(--expect-caller "$caller")
+    # With an expected attack caller, also apply the allowlist and require NO unrelated matches: the
+    # rule must catch the attack and stay quiet about the lab's own admin activity.
+    [[ -n "$caller" ]] && extra=(--expect-caller "$caller" --allowlist "$ALLOWLIST" --max-other 0)
 
     if [[ ! -f "$fixture" ]]; then
         printf "${YELLOW}[SKIP]${NC}  %-55s (fixture not found — run pull_events.sh)\n" "$label"
@@ -55,6 +58,10 @@ check() {
     if [[ $exit_code -eq 2 ]]; then
         printf "${RED}[ERROR]${NC} %-55s matcher error\n" "$label"
         echo "         $output"
+        (( fail++ )) || true
+    elif [[ $exit_code -eq 3 ]]; then
+        printf "${RED}[FAIL]${NC}  %-55s DETECTED, BUT TOO NOISY\n" "$label"
+        echo "$output" | sed -n '2,3p'
         (( fail++ )) || true
     elif [[ "$expect_match" == "yes" && $exit_code -eq 0 ]]; then
         printf "${GREEN}[PASS]${NC}  %-55s MATCHED (expected)\n" "$label"
@@ -79,7 +86,7 @@ echo "========================================"
 echo "  Cloud Attack-Path Lab — Sigma Rules   "
 echo "========================================"
 echo ""
-printf "${BOLD}Attack fixtures (rule must match an event FROM the attack role)${NC}\n"
+printf "${BOLD}Attack fixtures (rule must match an event FROM the attack role, with no unrelated noise after the allowlist)${NC}\n"
 echo "----------------------------------------------------------------"
 
 check "S1  CreatePolicyVersion (self-modify)" \
@@ -100,7 +107,7 @@ check "S4  AttachRolePolicy AdministratorAccess" \
 check "S5  AssumeRole chain (role-from-role)" \
     "$SIGMA_DIR/s5_role_chain.yml" \
     "$FIXTURES_DIR/s5_events.json" \
-    "yes" "lab-s5-start"
+    "yes" "lab-s5-"
 
 check "S6  CreateAccessKey for another user" \
     "$SIGMA_DIR/s6_create_access_key.yml" \

@@ -55,6 +55,43 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         for s in truth["scenarios"]:
             self.assertIn(s["exploitable_here"], {"yes", "no", "untested"})
+            self.assertRegex(s["key_action"], r"^[a-z0-9]+:[A-Za-z*]+$")
+
+
+class HardenedTests(unittest.TestCase):
+    def test_hardened_principals_are_split_out_of_unexpected(self):
+        r = sp.score({"lab-a-start", "lab-hard-x", "stray"}, TRUTH, "lab-hard-")
+        self.assertEqual(r["hardened"], ["lab-hard-x"])
+        self.assertEqual(r["unexpected"], ["stray"])
+
+    def test_no_prefix_means_no_hardened_section(self):
+        self.assertEqual(sp.score({"lab-hard-x"}, TRUTH)["hardened"], [])
+
+    def test_parse_nodes(self):
+        self.assertEqual(sp.parse_nodes("Graph Data for Account:  1\n  # of Nodes:              57 (4 admins)\n"), 57)
+        self.assertIsNone(sp.parse_nodes("nothing here"))
+
+    def test_control_passes_only_when_counts_match(self):
+        text = "# of Nodes:   57 (4 admins)"
+        self.assertEqual(sp.graph_control(text, 57)[0], "pass")
+        self.assertEqual(sp.graph_control(text, 46)[0], "fail")  # graph built before 11 new principals
+
+    def test_control_is_unverified_not_pass_when_it_cannot_check(self):
+        self.assertEqual(sp.graph_control("garbage", 57)[0], "unverified")
+        self.assertEqual(sp.graph_control("# of Nodes: 57", None)[0], "unverified")
+
+    def test_clean_result_is_not_claimed_without_a_passing_control(self):
+        r = sp.score({"lab-a-start"}, TRUTH, "lab-hard-")
+        stale = sp.render_hardened(r, "lab-hard-", sp.graph_control("# of Nodes: 46", 57))
+        self.assertIn("no hardened claim is made", stale)
+        self.assertNotIn("No hardened principal can escalate", stale)
+        fresh = sp.render_hardened(r, "lab-hard-", sp.graph_control("# of Nodes: 57", 57))
+        self.assertIn("No hardened principal can escalate", fresh)
+
+    def test_escalating_hardened_principal_is_reported(self):
+        r = sp.score({"lab-hard-x"}, TRUTH, "lab-hard-")
+        out = sp.render_hardened(r, "lab-hard-", sp.graph_control("# of Nodes: 57", 57))
+        self.assertIn("did not remove every path", out)
 
 
 if __name__ == "__main__":

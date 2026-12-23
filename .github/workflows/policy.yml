@@ -15,6 +15,8 @@ on:
       - "terraform/**"
       - "policy/**"
       - "detections/**"
+      - "analysis/**"
+      - "scenarios/**"
       - ".github/workflows/policy.yml"
   push:
     branches: [main]
@@ -22,6 +24,8 @@ on:
       - "terraform/**"
       - "policy/**"
       - "detections/**"
+      - "analysis/**"
+      - "scenarios/**"
 
 permissions:
   contents: read
@@ -60,3 +64,8 @@ jobs:
 
       - name: Run Sigma rule tests
         run: python3 -m unittest discover -s detections/tests -v
+
+      # The tool-scoring scripts (PMapper and Cartography). They need no AWS: the tests feed them
+      # synthetic tool output, including a stale graph that must not be reported as clean.
+      - name: Run scoring tests
+        run: python3 -m unittest discover -s analysis -v

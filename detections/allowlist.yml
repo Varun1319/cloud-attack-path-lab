@@ -1,0 +1,18 @@
+# Principals expected to make the changes the Sigma rules watch for, in THIS lab account.
+# Pass it with:  sigma_match.py <rule> <events> --allowlist detections/allowlist.yml
+#
+# Entries are glob patterns matched against the caller ARN after the account ID, so this file holds no
+# account IDs and `user/lab-operator` cannot be satisfied by `user/lab-operator-evil`.
+#
+# WHY this exists: apart from S1, every rule also fired on legitimate activity in the real account
+# (detections/RESULTS.md). Without an allowlist those alerts would bury the real one.
+#
+# THE TRADE-OFF, read before copying this to a real account: an allowlisted principal is invisible. An
+# attacker who steals lab-operator's credentials and rewrites a trust policy produces NO alert from
+# these rules. Allowlisting trades false positives for a blind spot on exactly the accounts an attacker
+# most wants. Keep this list short, review it, and pair the allowlisted principals with a different
+# control (MFA, short-lived credentials, alerts on where and when they are used).
+allow_callers:
+  - user/lab-operator                      # Terraform and the revert scripts in this repo
+  - assumed-role/ManagedAccountAdmin/*     # AWS account management, seen during account creation
+  - assumed-role/AccountFullAccessRole/*   # AWS account setup, created the lab-operator access key

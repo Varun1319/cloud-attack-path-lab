@@ -74,7 +74,49 @@ detected, 5 clean-traffic checks with no false positive).
   assumed role, which is exactly what the rule looks for. The current rule cannot tell that
   apart from the attack. Narrowing it by target user or allowlisting the caller is the fix.
 - **Detection is after the fact.** All three IAM-write rules fire when the change is made, not
-  before. They tell you an escalation happened; only the Rego gate (next phase) stops it.
+  before. They tell you an escalation happened; only the Rego gate (see the README) stops it.
+
+## Allowlist tuning, measured on the same real events
+
+`detections/allowlist.yml` names the principals expected to make these changes in this account
+(`user/lab-operator`, and the two AWS account-management roles). `sigma_match.py --allowlist` suppresses
+their matches; `validate.sh` now applies it and requires **zero unrelated matches** besides detecting the
+attack.
+
+| Scenario | Unrelated matches before | After the allowlist | Attack still detected |
+|---|---|---|---|
+| S1 | 0 | 0 | yes |
+| S3 | 5 | **0** | yes |
+| S4 | 4 | **0** | yes |
+| S5 | 0 (the "1 other" was the attack's third hop) | 0 | yes, both hops |
+| S6 | 1 | **0** | yes |
+
+`validate.sh`: 10/10 on real events, with no noise left.
+
+**The cost, which is the point of the next paragraph.** An allowlisted principal is invisible. If an
+attacker steals `lab-operator`'s credentials and rewrites a trust policy, these rules produce no alert, and
+`lab-operator` is exactly the principal an attacker would most want. The matcher reports when every match
+came from an allowlisted principal, so that silence is not mistaken for "nothing happened", and a test
+(`test_blind_spot_...`) keeps this behavior pinned. In a real account, pair an allowlist with a different
+control on the allowlisted principals (MFA, short-lived credentials, alerts on where and when they are
+used). Tuning removed the noise in this account; it did not make the rules safe to copy unchanged.
+
+**Benign-activity test on real events, 2026-12-23.** `attacks/benign_activity.sh` did routine admin work on
+scratch `lab-benign-*` resources (a policy rotation, a trust rewrite, a read-only policy attach, an access
+key for a scratch user, a role chain) and removed it all. `detections/validate_benign.sh` found all 7
+expected successful events and compared the rules against a prediction written beforehand. Every row
+matched:
+
+| Rule | Raw | After allowlist |
+|---|---|---|
+| S1 | 1 | 0 |
+| S3 | 1 | 0 |
+| S4 | 0 | 0 |
+| S5 | 1 | 1 (known false positive: a harmless role-to-role chain, not fixable by allowlist) |
+| S6 | 0 | 0 |
+
+Limits: one small script, written by the author of the rules. It covers only the five calls the rules look
+at, not the full range of what a real admin team does.
 
 ## Notes on each rule
 

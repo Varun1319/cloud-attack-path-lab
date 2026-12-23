@@ -36,6 +36,10 @@ results/raw/
 # fixtures/clean_traffic.json is committed (synthetic, no real account data).
 detections/fixtures/s*_events.json
 
+# Real CloudTrail events from the benign-activity test (account ID and ARNs), and the Cartography venv.
+detections/fixtures/benign_events.json
+.venv-cartography/
+
 # Private working plan (contains resume-bullet drafts); kept locally, not published.
 cloud-attack-path-lab-plan.md
 

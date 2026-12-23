@@ -174,6 +174,85 @@ class ExpectCaller(unittest.TestCase):
         self.assertEqual(code, 0)
 
 
+class Allowlist(unittest.TestCase):
+    """The allowlist removes legitimate admin noise, and creates a blind spot that must stay visible."""
+
+    RULE = SIGMA / "s4_attach_admin_policy.yml"
+
+    def allow(self, *patterns):
+        f = tempfile.NamedTemporaryFile("w", suffix=".yml", delete=False)
+        yaml.safe_dump({"allow_callers": list(patterns)}, f)
+        f.close()
+        self.addCleanup(Path(f.name).unlink)
+        return f.name
+
+    def admin_event(self, principal_type, arn, eid="e"):
+        return event(
+            "AttachRolePolicy", "iam.amazonaws.com", principal_type, arn,
+            {"roleName": "r", "policyArn": "arn:aws:iam::aws:policy/AdministratorAccess"}, event_id=eid,
+        )
+
+    def test_suppresses_noise_and_still_detects_the_attack(self):
+        noise = self.admin_event(*user("lab-operator"), eid="tf")
+        events = [noise, ATTACKS["s4_attach_admin_policy.yml"]]
+        code, out = run_matcher(
+            self.RULE, events, "--expect-caller", "lab-s4-start",
+            "--allowlist", self.allow("user/lab-operator"), "--max-other", "0",
+        )
+        self.assertEqual(code, 0, out)
+        self.assertIn("+0 unrelated", out)
+        self.assertIn("1 suppressed by allowlist", out)
+
+    def test_pattern_must_match_the_whole_principal_not_a_prefix(self):
+        evil = self.admin_event(*user("lab-operator-evil"))
+        code, _ = run_matcher(self.RULE, [evil], "--allowlist", self.allow("user/lab-operator"))
+        self.assertEqual(code, 0)  # not suppressed: a similar-looking name is not the allowlisted one
+
+    def test_glob_matches_a_whole_role_family(self):
+        ev = self.admin_event("AssumedRole", f"arn:aws:sts::{ACCOUNT}:assumed-role/ManagedAccountAdmin/Account")
+        code, out = run_matcher(self.RULE, [ev], "--allowlist", self.allow("assumed-role/ManagedAccountAdmin/*"))
+        self.assertEqual(code, 1)
+        self.assertIn("all 1 from allowlisted principals", out)
+
+    def test_blind_spot_attack_by_an_allowlisted_principal_is_not_alerted_but_is_reported_as_such(self):
+        # A stolen lab-operator credential doing the attack: the allowlist silences the rule. The
+        # matcher must say the matches were allowlisted, so silence is not mistaken for "nothing happened".
+        stolen = self.admin_event(*user("lab-operator"))
+        code, out = run_matcher(self.RULE, [stolen], "--allowlist", self.allow("user/lab-operator"))
+        self.assertEqual(code, 1)
+        self.assertIn("allowlisted principals", out)
+
+    def test_max_other_exits_3_when_noise_remains(self):
+        events = [self.admin_event(*user("someone-else"), eid="n"), ATTACKS["s4_attach_admin_policy.yml"]]
+        code, out = run_matcher(
+            self.RULE, events, "--expect-caller", "lab-s4-start",
+            "--allowlist", self.allow("user/lab-operator"), "--max-other", "0",
+        )
+        self.assertEqual(code, 3, out)
+        self.assertIn("too noisy", out)
+
+    def test_bad_allowlist_is_a_usage_error_not_silently_ignored(self):
+        f = tempfile.NamedTemporaryFile("w", suffix=".yml", delete=False)
+        f.write("allow_callers: not-a-list\n")
+        f.close()
+        self.addCleanup(Path(f.name).unlink)
+        code, _ = run_matcher(self.RULE, [ATTACKS["s4_attach_admin_policy.yml"]], "--allowlist", f.name)
+        self.assertEqual(code, 2)
+
+    def test_committed_allowlist_is_valid_and_holds_no_account_id(self):
+        text = (DETECTIONS / "allowlist.yml").read_text()
+        doc = yaml.safe_load(text)
+        self.assertTrue(doc["allow_callers"])
+        self.assertNotRegex(text, r"\b\d{12}\b")
+
+    def test_the_committed_allowlist_does_not_hide_the_lab_attack_roles(self):
+        # The attack identities must never be allowlisted, or the rules could not detect the attacks.
+        patterns = yaml.safe_load((DETECTIONS / "allowlist.yml").read_text())["allow_callers"]
+        import fnmatch
+        for role in ("lab-s1-start", "lab-s3-start", "lab-s4-start", "lab-s5-start", "lab-s5-mid", "lab-s6-start"):
+            self.assertFalse(any(fnmatch.fnmatchcase(f"assumed-role/{role}/session", p) for p in patterns), role)
+
+
 class Conditions(unittest.TestCase):
     """The condition parser, on a throwaway rule."""
 
