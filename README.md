@@ -44,8 +44,7 @@ you finish a session. Start with [docs/SETUP.md](docs/SETUP.md).
 | `attacks/` | Attack scripts, the hardened re-attack, and a benign-activity generator |
 | `detections/` | Sigma rules, Python matcher, event-pulling script, test results |
 | `policy/` | Rego guardrails, plan fixtures, and the re-introduced-weakness mutations |
-| `analysis/`, `results/` | Scoring scripts and the tables they generate (later phase) |
-
+| `analysis/`, `results/` | Scoring scripts and the tables they generate |
 
 ## Results
 
